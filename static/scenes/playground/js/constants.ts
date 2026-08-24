@@ -18,10 +18,8 @@ goog.provide('app.Constants');
 
 /**
  * Playground scene constants
- *
- * @const
  */
-app.Constants = {
+app.Constants = Object.assign(app.Constants || {}, {
   HOUSE_CSS_SELECTOR: '.js-house',
   HOUSE_NOSE_SELECTOR: '.js-house-nose',
   HOUSE_BG_SELECTOR: '.js-face-bg',
@@ -55,4 +53,4 @@ app.Constants = {
     rx: 6,
     ry: 6
   }
-};
+});

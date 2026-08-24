@@ -198,12 +198,31 @@ module.exports = (staticScope, options) => {
     },
   };
 
+  const tsPlugin = {
+    map(ext) {
+      if (ext === '.js') {
+        return '.ts';
+      }
+    },
+    async load(id) {
+      const raw = await fsp.readFile(id, 'utf8');
+      const babel = require('@babel/core');
+      const transformed = await babel.transformAsync(raw, {
+        filename: id,
+        presets: [require.resolve('@babel/preset-typescript')],
+        sourceMaps: 'inline',
+      });
+      return transformed.code;
+    },
+  };
+
   const plugins = [
     stylesPlugin,
     configPlugin,
     languagesPlugin,
     jsonPlugin,
     closurePlugin,
+    tsPlugin,
   ];
   return vfsLoader(plugins);
 };

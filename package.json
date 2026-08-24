@@ -8,6 +8,7 @@
     "release": "./release.js",
 
     "staging-check": "node .cloudbuild/staging-check.js",
+    "typecheck": "tsc --noEmit",
     "postinstall": "ln -s ../node_modules static/node_modules || true"
   },
   "dependencies": {
@@ -61,7 +62,12 @@
     "yargs": "^17.7.2"
   },
   "devDependencies": {
+    "@babel/preset-typescript": "^7.23.0",
     "@google-cloud/cloudbuild": "^4.5.0",
-    "@google-cloud/error-reporting": "^2.0.4"
+    "@google-cloud/error-reporting": "^2.0.4",
+    "@types/jquery": "^3.5.16",
+    "@types/mocha": "^10.0.1",
+    "@types/three": "^0.158.0",
+    "typescript": "^5.2.2"
   }
 }

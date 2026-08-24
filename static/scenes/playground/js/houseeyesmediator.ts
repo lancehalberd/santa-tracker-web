@@ -18,19 +18,19 @@ goog.provide('app.HouseEyesMediator');
 
 goog.require('app.Constants');
 
+interface HouseEyesSubscribable {
+  eyesMediator?: any;
+  moveEyes?: (mouse: { x: number; y: number }) => void;
+}
+
 /**
- * Playground Scene class
- * Main class responsible for kicking off the scene
- * additional classes and elements.
- *
- * @param {!Element} context An DOM element which wraps the scene.
- * @constructor
+ * House eyes mediator. Coordinates house eye movement relative to mouse position.
  */
-app.HouseEyesMediator = function(context) {
+app.HouseEyesMediator = function(this: any, context: Element | JQuery) {
   this.onMouseMove_ = this.onMouseMove_.bind(this);
 
   this.$context_ = $(context);
-  this.houses = {};
+  this.houses = {} as Record<string, HouseEyesSubscribable>;
 
   this.$context_.on('mousemove', this.onMouseMove_);
 };
@@ -38,18 +38,15 @@ app.HouseEyesMediator = function(context) {
 /**
  * Destroys this mediator.
  */
-app.HouseEyesMediator.prototype.destroy = function() {
+app.HouseEyesMediator.prototype.destroy = function(this: any) {
   this.houses = {};
   this.$context_.off('mousemove', this.onMouseMove_);
 };
 
 /**
  * Subscribe to this mediator to be able to receive published messages.
- *
- * @param {string} key Unique key name representing the "name" of this house.
- * @param {!Object} house House instance.
  */
-app.HouseEyesMediator.prototype.subscribe = function(key, house) {
+app.HouseEyesMediator.prototype.subscribe = function(this: any, key: string, house: HouseEyesSubscribable) {
   if (house) {
     this.houses[key] = house;
     house.eyesMediator = this;
@@ -58,31 +55,25 @@ app.HouseEyesMediator.prototype.subscribe = function(key, house) {
 
 /**
  * Unsubscribe to this mediator to no longer receive published messages.
- *
- * @param {string} key Unique key name represending the "name" of this house.
  */
-app.HouseEyesMediator.prototype.unsubscribe = function(key) {
-  if (this.houses.hasOwnProperty(key)) {
+app.HouseEyesMediator.prototype.unsubscribe = function(this: any, key: string) {
+  if (Object.prototype.hasOwnProperty.call(this.houses, key)) {
     delete this.houses[key];
   }
 };
 
 /**
  * Callback for when the mouse is moving.
- *
- * @param {!Event} event Event object.
- * @private
  */
-app.HouseEyesMediator.prototype.onMouseMove_ = function(event) {
-  var key = null;
-  var mouse = {
-    x: event.pageX,
-    y: event.pageY
+app.HouseEyesMediator.prototype.onMouseMove_ = function(this: any, event: JQuery.TriggeredEvent) {
+  const mouse = {
+    x: event.pageX || 0,
+    y: event.pageY || 0,
   };
 
-  for (key in this.houses) {
+  for (const key in this.houses) {
     if (typeof this.houses[key].moveEyes === 'function') {
-      this.houses[key].moveEyes(mouse);
+      this.houses[key].moveEyes!(mouse);
     }
   }
 };

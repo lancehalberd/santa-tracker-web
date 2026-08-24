@@ -63,6 +63,15 @@ module.exports = async (entrypoints, options) => {
       return options.loader(idToLoad);
     },
     transform(content, id) {
+      if (id.endsWith('.ts')) {
+        const babel = require('@babel/core');
+        const transformed = babel.transformSync(content.code || content, {
+          filename: id,
+          presets: [require.resolve('@babel/preset-typescript')],
+          sourceMaps: 'inline',
+        });
+        return { code: transformed.code, map: transformed.map };
+      }
       if (!id.endsWith('.js')) {
         return transformFutureModules(id, content.code || content);
       }
@@ -79,11 +88,19 @@ module.exports = async (entrypoints, options) => {
         // because it's a commonJS import that has no suffix.
         // See if our loader understands it, if so, cache and return.
         if (!fs.existsSync(id)) {
-          const checkLoad = await options.loader(id);
-          if (!checkLoad) {
-            return;
+          if (id.endsWith('.js')) {
+            const tsId = id.slice(0, -3) + '.ts';
+            if (fs.existsSync(tsId)) {
+              id = tsId;
+            }
           }
-          loadCache[id] = checkLoad;
+          if (!fs.existsSync(id)) {
+            const checkLoad = await options.loader(id);
+            if (!checkLoad) {
+              return;
+            }
+            loadCache[id] = checkLoad;
+          }
         }
       }
 

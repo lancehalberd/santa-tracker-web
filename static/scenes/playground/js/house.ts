@@ -22,11 +22,8 @@ goog.require('app.shared.utils');
 
 /**
  * House class. Encapsulates the behavior of a single house in the playground.
- *
- * @param {!Element} context An DOM element which wraps the house.
- * @constructor
  */
-app.House = function(context) {
+app.House = function(this: any, context: Element | JQuery) {
   this.context_ = context;
   this.$context_ = $(context);
 
@@ -66,17 +63,16 @@ app.House.prototype = {
 
   /**
    * Initializes the house by binding some events.
-   * @private
    */
-  init_: function() {
+  init_: function(this: any) {
     this.addEventListeners_();
 
     // mouth
     this.mouthNormal = {
-      cx: parseFloat(this.mouthEllipse.getAttribute('cx')),
-      cy: parseFloat(this.mouthEllipse.getAttribute('cy')),
-      rx: parseFloat(this.mouthEllipse.getAttribute('rx')),
-      ry: parseFloat(this.mouthEllipse.getAttribute('ry'))
+      cx: parseFloat(this.mouthEllipse.getAttribute('cx') || '0'),
+      cy: parseFloat(this.mouthEllipse.getAttribute('cy') || '0'),
+      rx: parseFloat(this.mouthEllipse.getAttribute('rx') || '0'),
+      ry: parseFloat(this.mouthEllipse.getAttribute('ry') || '0')
     };
 
     this.mouthSurprised = app.Constants.MOUTH_SURPRISED;
@@ -84,19 +80,17 @@ app.House.prototype = {
     this.calculatePositions_();
   },
 
-  /**
-   * @private
-   */
-  calculatePositions_: function() {
+  calculatePositions_: function(this: any) {
+    const irisWidth = this.$iris_.width() || 0;
     this.iris_ = {
       x: 0,
       y: 0,
-      size: this.$iris_.width(),
-      radius: this.$iris_.width() / 2
+      size: irisWidth,
+      radius: irisWidth / 2
     };
 
-    var houseRect = this.$context_[0].getBoundingClientRect();
-    var irisRect = this.$iris_[0].getBoundingClientRect();
+    const houseRect = this.$context_[0].getBoundingClientRect();
+    const irisRect = this.$iris_[0].getBoundingClientRect();
     this.eyesPosition_ = {
       x: (houseRect.left + houseRect.right) / 2,
       y: irisRect.top + this.iris_.radius
@@ -109,61 +103,50 @@ app.House.prototype = {
     this.maxEyeMoveThreashold_ = this.$context_.width();
   },
 
-  /**
-   * @private
-   */
-  onWindowResize_: function() {
+  onWindowResize_: function(this: any) {
     this.calculatePositions_();
   },
 
-  /**
-   * @private
-   */
-  addEventListeners_: function() {
+  addEventListeners_: function(this: any) {
     this.$context_.on(app.InputEvent.START, this.onHouseClick_);
     this.$noses_.on(app.InputEvent.START, this.onNoseClick_);
     this.$window_.on('resize', this.onWindowResize_);
   },
 
-  /**
-   * @private
-   */
-  removeEventListeners_: function() {
+  removeEventListeners_: function(this: any) {
     this.$context_.off(app.InputEvent.START, this.onHouseClick_);
     this.$noses_.off(app.InputEvent.START, this.onNoseClick_);
     this.$window_.off('resize', this.onWindowResize_);
   },
 
-  /**
-   * @private
-   */
-  onHouseClick_: function() {
-    this.colorMediator.publish(this.color, this);
-    window.santaApp.fire('sound-trigger', 'playground_color');
+  onHouseClick_: function(this: any) {
+    if (this.colorMediator) {
+      this.colorMediator.publish(this.color, this);
+    }
+    if (window.santaApp && window.santaApp.fire) {
+      window.santaApp.fire('sound-trigger', 'playground_color');
+    }
   },
 
-  /**
-   * @private
-   */
-  onNoseClick_: function(e) {
+  onNoseClick_: function(this: any, e: JQuery.TriggeredEvent) {
     e.stopPropagation();
     e.stopImmediatePropagation();
 
-    var oldNoseIndex = this.noseIndex_ % this.numberOfNoses_;
-    var oldNose = this.$noses_[oldNoseIndex];
+    const oldNoseIndex = this.noseIndex_ % this.numberOfNoses_;
+    const oldNose = this.$noses_[oldNoseIndex];
 
     // start new animation
     this.noseIndex_++;
-    var newNoseIndex = this.noseIndex_ % this.numberOfNoses_;
-    var newNose = this.$noses_[newNoseIndex];
+    const newNoseIndex = this.noseIndex_ % this.numberOfNoses_;
+    const newNose = this.$noses_[newNoseIndex];
 
-    var animationTiming = {
+    const animationTiming: KeyframeEffectOptions = {
       duration: app.Constants.NOSE_TRANSITION_DURATION,
-      fill: 'both',
+      fill: 'both' as FillMode,
       easing: app.Constants.EASE_OUT_QUAD
     };
 
-    var anim = new GroupEffect([
+    const anim = new GroupEffect([
       new KeyframeEffect(newNose, [
         {transform: 'scale(0) rotate(-90deg)', visibility: 'hidden'},
         {transform: 'scale(1) rotate(0deg)', visibility: 'visible'}
@@ -174,84 +157,68 @@ app.House.prototype = {
       ], animationTiming)
     ]);
 
-    var player = document.timeline.play(anim);
+    (document as any).timeline.play(anim);
 
     this.makeSurpriseFace_(
       app.Constants.SURPRISED_FACE_NOSE_DURATION,
       app.Constants.SURPRISED_FACE_NOSE_DELAY
     );
 
-    window.santaApp.fire('sound-trigger', 'playground_nose');
+    if (window.santaApp && window.santaApp.fire) {
+      window.santaApp.fire('sound-trigger', 'playground_nose');
+    }
   },
 
-  /**
-   * @param {number} timeFraction
-   * @param {!KeyframeEffect} effect
-   * @param {!Animation} animation
-   * @private
-   */
-  animateSmallMouth_: function(timeFraction, effect, animation) {
-    var rx = this.mouthNormal.rx + (this.mouthSurprised.rx - this.mouthNormal.rx) * timeFraction;
-    var ry = this.mouthNormal.ry + (this.mouthSurprised.ry - this.mouthNormal.ry) * timeFraction;
-    var cx = this.mouthNormal.cx + (this.mouthSurprised.cx - this.mouthNormal.cx) * timeFraction;
-    var cy = this.mouthNormal.cy + (this.mouthSurprised.cy - this.mouthNormal.cy) * timeFraction;
+  animateSmallMouth_: function(this: any, timeFraction: number, effect: any) {
+    const rx = this.mouthNormal.rx + (this.mouthSurprised.rx - this.mouthNormal.rx) * timeFraction;
+    const ry = this.mouthNormal.ry + (this.mouthSurprised.ry - this.mouthNormal.ry) * timeFraction;
+    const cx = this.mouthNormal.cx + (this.mouthSurprised.cx - this.mouthNormal.cx) * timeFraction;
+    const cy = this.mouthNormal.cy + (this.mouthSurprised.cy - this.mouthNormal.cy) * timeFraction;
     effect.target.setAttribute('rx', rx);
     effect.target.setAttribute('ry', ry);
     effect.target.setAttribute('cx', cx);
     effect.target.setAttribute('cy', cy);
   },
 
-  /**
-   * @param {number} timeFraction
-   * @param {!KeyframeEffect} effect
-   * @param {!Animation} animation
-   * @private
-   */
-  animateLargeMouth_: function(timeFraction, effect, animation) {
-    var rx = this.mouthSurprised.rx + (this.mouthNormal.rx - this.mouthSurprised.rx) * timeFraction;
-    var ry = this.mouthSurprised.ry + (this.mouthNormal.ry - this.mouthSurprised.ry) * timeFraction;
-    var cx = this.mouthSurprised.cx + (this.mouthNormal.cx - this.mouthSurprised.cx) * timeFraction;
-    var cy = this.mouthSurprised.cy + (this.mouthNormal.cy - this.mouthSurprised.cy) * timeFraction;
+  animateLargeMouth_: function(this: any, timeFraction: number, effect: any) {
+    const rx = this.mouthSurprised.rx + (this.mouthNormal.rx - this.mouthSurprised.rx) * timeFraction;
+    const ry = this.mouthSurprised.ry + (this.mouthNormal.ry - this.mouthSurprised.ry) * timeFraction;
+    const cx = this.mouthSurprised.cx + (this.mouthNormal.cx - this.mouthSurprised.cx) * timeFraction;
+    const cy = this.mouthSurprised.cy + (this.mouthNormal.cy - this.mouthSurprised.cy) * timeFraction;
     effect.target.setAttribute('rx', rx);
     effect.target.setAttribute('ry', ry);
     effect.target.setAttribute('cx', cx);
     effect.target.setAttribute('cy', cy);
   },
 
-  /**
-   * @private
-   */
-  makeSuprisedMouth_: function(surprisedDuration, surprisedDelay) {
+  makeSuprisedMouth_: function(this: any, surprisedDuration: number, surprisedDelay: number) {
     if (!app.shared.utils.playerFinished(this.mouthPlayer)) {
       // keep surprised face while clicking fast on nose
       this.mouthPlayer.currentTime = surprisedDelay + app.Constants.SUPRISED_ANIMATION_DURATION;
       return;
     }
 
-    var smallMouthEffect = new KeyframeEffect(this.mouthEllipse, [], {
+    const smallMouthEffect = new KeyframeEffect(this.mouthEllipse, [], {
       delay: surprisedDelay,
       duration: app.Constants.SUPRISED_ANIMATION_DURATION,
       easing: app.Constants.EASE_OUT_QUAD,
-      fill: 'forwards'
+      fill: 'forwards' as FillMode
     });
-    smallMouthEffect.onsample = this.animateSmallMouth_.bind(this);
+    (smallMouthEffect as any).onsample = this.animateSmallMouth_.bind(this);
 
-    var largeMouthEffect = new KeyframeEffect(this.mouthEllipse, [], {
+    const largeMouthEffect = new KeyframeEffect(this.mouthEllipse, [], {
       delay: surprisedDuration,
       duration: app.Constants.SUPRISED_ANIMATION_DURATION,
       easing: app.Constants.EASE_OUT_QUAD,
-      fill: 'forwards'
+      fill: 'forwards' as FillMode
     });
-    largeMouthEffect.onsample = this.animateLargeMouth_.bind(this);
+    (largeMouthEffect as any).onsample = this.animateLargeMouth_.bind(this);
 
     this.mouthAnimation = new SequenceEffect([smallMouthEffect, largeMouthEffect]);
-    this.mouthPlayer = document.timeline.play(this.mouthAnimation);
+    this.mouthPlayer = (document as any).timeline.play(this.mouthAnimation);
   },
 
-  /**
-   * @private
-   */
-  makeSuprisedEyes_: function(surprisedDuration, surprisedDelay) {
+  makeSuprisedEyes_: function(this: any, surprisedDuration: number, surprisedDelay: number) {
     if (!app.shared.utils.playerFinished(this.eyesPlayer)) {
       // keep surprised face while clicking fast on nose
       this.eyesPlayer.currentTime = surprisedDelay + app.Constants.SUPRISED_ANIMATION_DURATION;
@@ -260,7 +227,7 @@ app.House.prototype = {
 
     this.isBusyBeingSurprised = true;
 
-    var animObj = {
+    const animObj = {
       aIn: {
         from: { transform: 'scale(1)' },
         to: { transform: 'scale(0.6)' }
@@ -272,18 +239,18 @@ app.House.prototype = {
       timingIn: {
         duration: app.Constants.SUPRISED_ANIMATION_DURATION,
         delay: surprisedDelay,
-        fill: 'forwards',
+        fill: 'forwards' as FillMode,
         easing: app.Constants.EASE_OUT_QUAD
       },
       timingOut: {
         duration: app.Constants.SUPRISED_ANIMATION_DURATION,
         delay: surprisedDuration,
-        fill: 'forwards',
+        fill: 'forwards' as FillMode,
         easing: app.Constants.EASE_OUT_QUAD
       }
     };
 
-    var anim = new GroupEffect([
+    const anim = new GroupEffect([
       new SequenceEffect([
         new KeyframeEffect(this.$iris_.eq(0)[0],
           [animObj.aIn.from, animObj.aIn.to],
@@ -304,33 +271,26 @@ app.House.prototype = {
           animObj.timingOut
         )
       ])
-    ], {fill: 'none'});
+    ], {fill: 'none' as FillMode});
 
-    this.eyesPlayer = document.timeline.play(anim);
+    this.eyesPlayer = (document as any).timeline.play(anim);
 
-    app.shared.utils.onWebAnimationFinished(this.eyesPlayer, function() {
-      // Unlock the surprised flag so the eyes cal follow the mouse
+    app.shared.utils.onWebAnimationFinished(this.eyesPlayer, () => {
+      // Unlock the surprised flag so the eyes can follow the mouse
       this.isBusyBeingSurprised = false;
-    }.bind(this));
+    });
   },
 
-  /**
-   * @private
-   */
-  makeSurpriseFace_: function(surprisedDuration, surprisedDelay) {
+  makeSurpriseFace_: function(this: any, surprisedDuration: number, surprisedDelay: number) {
     this.makeSuprisedMouth_(surprisedDuration, surprisedDelay);
     this.makeSuprisedEyes_(surprisedDuration, surprisedDelay);
   },
 
-  /**
-   * Change the color of this house (temporarily) to the given color.
-   * @param {string} hexColor target color
-   */
-  changeColor: function(hexColor) {
-    var el = this.$background_[0];
-    var style = window.getComputedStyle(el);
+  changeColor: function(this: any, hexColor: string) {
+    const el = this.$background_[0];
+    const style = window.getComputedStyle(el);
 
-    var anim = new SequenceEffect([
+    const anim = new SequenceEffect([
         new KeyframeEffect(el,
           [
             { fill: style.fill },  // transform from current color
@@ -338,7 +298,7 @@ app.House.prototype = {
           ],
           {
             duration: app.Constants.COLOR_IN_DURATION,
-            fill: 'forwards',
+            fill: 'forwards' as FillMode,
             easing: app.Constants.EASE_IN_QUAD
           }),
         new KeyframeEffect(el,
@@ -349,12 +309,12 @@ app.House.prototype = {
           {
             duration: app.Constants.COLOR_OUT_DURATION,
             delay: app.Constants.COLOR_OUT_DELAY,
-            fill: 'forwards',
+            fill: 'forwards' as FillMode,
             easing: app.Constants.EASE_OUT_QUAD
           })
-    ], {fill: 'none'});
+    ], {fill: 'none' as FillMode});
 
-    this.colorPlayer = document.timeline.play(anim);
+    this.colorPlayer = (document as any).timeline.play(anim);
 
     this.makeSurpriseFace_(
       app.Constants.SURPRISED_FACE_COLOR_DURATION,
@@ -362,22 +322,18 @@ app.House.prototype = {
     );
   },
 
-  /**
-   * Orient the house eyes to focus on the current mouse position.
-   * @param {!Object} mouse containing x/y
-   */
-  moveEyes: function(mouse) {
+  moveEyes: function(this: any, mouse: { x: number; y: number }) {
     if (this.isBusyBeingSurprised) {
       return;
     }
 
-    var adj = mouse.x - this.eyesPosition_.x;
-    var opp = mouse.y - this.eyesPosition_.y;
+    const adj = mouse.x - this.eyesPosition_.x;
+    const opp = mouse.y - this.eyesPosition_.y;
 
-    var theta = -1 * Math.atan2(adj, opp) * (180 / Math.PI);
-    var maxDistance = Math.max(Math.abs(adj), Math.abs(opp));
-    var distanceMultiplier = Math.min(1, maxDistance / this.maxEyeMoveThreashold_);
-    var px = this.distanceThreshold_ * distanceMultiplier;
+    const theta = -1 * Math.atan2(adj, opp) * (180 / Math.PI);
+    const maxDistance = Math.max(Math.abs(adj), Math.abs(opp));
+    const distanceMultiplier = Math.min(1, maxDistance / this.maxEyeMoveThreashold_);
+    const px = this.distanceThreshold_ * distanceMultiplier;
 
     this.$iris_.css(
         'transform', 'rotate(' + theta + 'deg) translateY(' + px + 'px)');
@@ -385,10 +341,7 @@ app.House.prototype = {
     this.prevTheta = theta;
   },
 
-  /**
-   * Release event listeners
-   */
-  destroy: function() {
+  destroy: function(this: any) {
     this.removeEventListeners_();
   }
 };

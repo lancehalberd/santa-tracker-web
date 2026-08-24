@@ -17,7 +17,10 @@
 const closureCompiler = require('google-closure-compiler');
 const closureCompilerUtils = require('google-closure-compiler/lib/utils.js');
 const fs = require('fs').promises;
+const fsSync = require('fs');
 const tmp = require('tmp');
+const globAll = require('./glob-all.js');
+const babel = require('@babel/core');
 
 const EXTERNS = [
   'build/transpile/magic-externs.js',
@@ -72,7 +75,12 @@ async function processSourceMap(buf, root='../../') {
       continue;
     }
 
-    const buf = await fs.readFile(source, 'utf8');
+    let buf = '';
+    try {
+      buf = await fs.readFile(source, 'utf8');
+    } catch (e) {
+      buf = '';
+    }
     o.sourcesContent.push(buf);
   }
   return o;
@@ -99,19 +107,34 @@ function invokeCompiler(compiler) {
  * @return {{code: string, map: !Object}}
  */
 module.exports = async function compile(sceneName, compile=true) {
-  const compilerSrc = [
+  const rawSrc = [
     'build/transpile/export.js',
-    'static/scenes/_shared/js',
-    `static/scenes/${sceneName}/js`,
+    'static/scenes/_shared/js/**/*.js',
+    'static/scenes/_shared/js/**/*.ts',
+    `static/scenes/${sceneName}/js/**/*.js`,
+    `static/scenes/${sceneName}/js/**/*.ts`,
     '!**_test.js',
   ];
 
-  // Scenes that require the Closure Library need to be compiled (and will fail if compile is
-  // false). For others, we can provide a quick fake base.js that includes basic polyfills for
-  // goog.require()/goog.provide() and friends.
   if (!compile) {
-    compilerSrc.unshift('build/transpile/base.js');
+    rawSrc.unshift('build/transpile/base.js');
   }
+
+  const tempFiles = [];
+  const compilerSrc = globAll(...rawSrc).map((filePath) => {
+    if (filePath.endsWith('.ts')) {
+      const code = fsSync.readFileSync(filePath, 'utf8');
+      const transformed = babel.transformSync(code, {
+        filename: filePath,
+        presets: [require.resolve('@babel/preset-typescript')],
+      });
+      const tempFile = tmp.fileSync({ postfix: '.js' });
+      fsSync.writeFileSync(tempFile.name, transformed.code, 'utf8');
+      tempFiles.push(tempFile);
+      return tempFile.name;
+    }
+    return filePath;
+  });
 
   // This function works by compiling scenes with Closure and then re-exporting them as ES modules.
   // We expect `app.Game` to be provided (see build/transpile.export.js), and place it on the var
@@ -174,5 +197,6 @@ module.exports = async function compile(sceneName, compile=true) {
     return {code, map};
   } finally {
     sourceMapTemp.removeCallback();
+    tempFiles.forEach((f) => f.removeCallback());
   }
 };

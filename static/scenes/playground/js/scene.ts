@@ -26,11 +26,8 @@ goog.require('app.HouseEyesMediator');
  * Playground Scene class
  * Main class responsible for kicking off the scene plus its additional classes
  * and elements.
- *
- * @constructor
- * @export
  */
-app.Scene = function(context) {
+const PlaygroundScene: any = function(this: any, context: Element | JQuery) {
   this.$context_ = $(context);
   this.context_ = this.$context_[0];
 
@@ -43,21 +40,16 @@ app.Scene = function(context) {
 
 /**
  * Initializes the Scene by binding some events.
- * @private
  */
-app.Scene.prototype.init_ = function() {
-  var i = 0;
-  var house = null;
-  var $house = null;
-
+PlaygroundScene.prototype.init_ = function(this: any) {
   this.colorMediator = new app.HouseColorMediator();
   this.eyesMediator = new app.HouseEyesMediator(this.$context_);
 
   this.numHouses = this.$houses.length;
 
-  for (i = 0; i < this.numHouses; i++) {
-    $house = this.$houses.eq(i);
-    house = new app.House($house);
+  for (let i = 0; i < this.numHouses; i++) {
+    const $house = this.$houses.eq(i);
+    const house = new app.House($house);
     this.houses.push(house);
     this.colorMediator.subscribe('house' + i, house);
     this.eyesMediator.subscribe('house' + i, house);
@@ -66,17 +58,15 @@ app.Scene.prototype.init_ = function() {
 
 /**
  * Stops the playground scene.
- * @export
  */
-app.Scene.prototype.destroy = function() {
-  var i = 0;
-
+PlaygroundScene.prototype.destroy = function(this: any) {
   this.colorMediator.destroy();
   this.eyesMediator.destroy();
 
-  for (i = 0; i < this.numHouses; i++) {
+  for (let i = 0; i < this.numHouses; i++) {
     this.houses[i].destroy();
   }
 };
 
+app.Scene = PlaygroundScene;
 app.Game = app.Scene;
