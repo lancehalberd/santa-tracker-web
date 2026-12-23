@@ -25,6 +25,8 @@ interface HouseSubscribable {
 
 /**
  * House color mediator. Manages the colors of all houses in the scene.
+ *
+ * @constructor
  */
 app.HouseColorMediator = function(this: any) {
   this.houses = {} as Record<string, HouseSubscribable>;

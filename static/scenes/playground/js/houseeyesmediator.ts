@@ -25,6 +25,8 @@ interface HouseEyesSubscribable {
 
 /**
  * House eyes mediator. Coordinates house eye movement relative to mouse position.
+ *
+ * @constructor
  */
 app.HouseEyesMediator = function(this: any, context: Element | JQuery) {
   this.onMouseMove_ = this.onMouseMove_.bind(this);

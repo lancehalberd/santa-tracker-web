@@ -89,7 +89,12 @@ function buildLangPlugin(id, lang) {
     return null;
   }
 
-  const messages = require(`./_messages/${lang}.json`);
+  const messages = Object.assign({}, require(`./_messages/${lang}.json`));
+  try {
+    Object.assign(messages, require(`./_messages_postcards/${lang}.json`));
+  } catch (e) {
+    // Optional per-locale postcard translations overlay.
+  }
   const fallback = require('./en_src_messages.json');
 
   // Include untranslated strings from the English source.
@@ -130,6 +135,7 @@ module.exports = (staticScope, options) => {
   options = Object.assign({
     lang: null,
     compile: true,
+    cache: false,
     config: {},
   }, options);
 
@@ -193,7 +199,7 @@ module.exports = (staticScope, options) => {
         throw new Error(`unsupported Closure flags: ${flags}`);
       }
 
-      const {code, map} = await compileScene(sceneName, options.compile);
+      const {code, map} = await compileScene(sceneName, options.compile, options.cache);
       return {code, map};
     },
   };

@@ -35,7 +35,10 @@ const yargs = require('yargs')
     .option('port', {
       alias: 'p',
       type: 'number',
-      default: process.env.PORT || 8000,
+      default: Number(process.env.PORT) || 8000,
+      coerce(v) {
+        return Number(v) || 8000;
+      },
       describe: 'Static port',
     })
     .option('all', {
@@ -62,6 +65,11 @@ const yargs = require('yargs')
       type: 'boolean',
       default: true,
       describe: 'Compile Closure scenes',
+    })
+    .option('cache', {
+      type: 'boolean',
+      default: false,
+      describe: 'Cache compiled Closure scenes in memory',
     })
     .argv;
 
@@ -101,11 +109,13 @@ const config = {
   staticScope: `${baseurl}${yargs.prefix}/`,
   version: `dev-${(new Date).toISOString().replace(/[^\d]/g, '')}`,
   baseurl,
+  isDev: true,
 };
 
 async function serve() {
   const vfs = santaVfs(config.staticScope, {
     compile: yargs.compile,
+    cache: yargs.cache,
     lang: yargs.lang,
     config,
   });
@@ -149,9 +159,10 @@ async function serve() {
       return next();
     }
 
-    // Serve the raw HTML.
+    // Serve the raw HTML, injecting the dev language onto <html>.
     const filename = path.join('prod', servePath);
-    const content = await fs.readFile(filename, 'utf-8');
+    let content = await fs.readFile(filename, 'utf-8');
+    content = content.replace(/<html>/i, `<html lang="${yargs.lang}">`);
 
     res.writeHead(200, {'Content-Type': 'text/html; charset=utf-8'});
     res.end(content);

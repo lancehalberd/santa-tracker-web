@@ -22,6 +22,8 @@ goog.require('app.shared.utils');
 
 /**
  * House class. Encapsulates the behavior of a single house in the playground.
+ *
+ * @constructor
  */
 app.House = function(this: any, context: Element | JQuery) {
   this.context_ = context;

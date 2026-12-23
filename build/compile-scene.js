@@ -101,19 +101,29 @@ function invokeCompiler(compiler) {
 }
 
 
+const sceneCache = new Map();
+
 /**
  * @param {string} sceneName
  * @param {boolean=} compile
+ * @param {boolean=} cache
  * @return {{code: string, map: !Object}}
  */
-module.exports = async function compile(sceneName, compile=true) {
+module.exports = async function compile(sceneName, compile=true, cache=false) {
+  const cacheKey = `${sceneName}-${compile}`;
+  if (cache && sceneCache.has(cacheKey)) {
+    return sceneCache.get(cacheKey);
+  }
   const rawSrc = [
     'build/transpile/export.js',
     'static/scenes/_shared/js/**/*.js',
     'static/scenes/_shared/js/**/*.ts',
     `static/scenes/${sceneName}/js/**/*.js`,
     `static/scenes/${sceneName}/js/**/*.ts`,
-    '!**_test.js',
+    '!static/scenes/_shared/js/**/*_test.js',
+    '!static/scenes/_shared/js/**/*_test.ts',
+    `!static/scenes/${sceneName}/js/**/*_test.js`,
+    `!static/scenes/${sceneName}/js/**/*_test.ts`,
   ];
 
   if (!compile) {
@@ -121,53 +131,55 @@ module.exports = async function compile(sceneName, compile=true) {
   }
 
   const tempFiles = [];
-  const compilerSrc = globAll(...rawSrc).map((filePath) => {
-    if (filePath.endsWith('.ts')) {
-      const code = fsSync.readFileSync(filePath, 'utf8');
-      const transformed = babel.transformSync(code, {
-        filename: filePath,
-        presets: [require.resolve('@babel/preset-typescript')],
-      });
-      const tempFile = tmp.fileSync({ postfix: '.js' });
-      fsSync.writeFileSync(tempFile.name, transformed.code, 'utf8');
-      tempFiles.push(tempFile);
-      return tempFile.name;
-    }
-    return filePath;
-  });
-
-  // This function works by compiling scenes with Closure and then re-exporting them as ES modules.
-  // We expect `app.Game` to be provided (see build/transpile.export.js), and place it on the var
-  // `_globalExport` (see below).
-  // Additionally, import `_msg` and `_static` from our magic script. This lets scenes interact
-  // with their environment (although Rollup will complain if they're not used).
-  const outputWrapper =
-      'import {_msg, _static} from \'../../src/magic.js\';' +
-      'var _globalExport;(function(){%output%}).call(self);export default _globalExport;';
-
-  // Create a temporary place to store the source map. Closure can only write this to a real file.
-  const sourceMapTemp = tmp.fileSync();
-
-  const compilerFlags = {
-    js: compilerSrc,
-    externs: EXTERNS,
-    create_source_map: sourceMapTemp.name,
-    assume_function_wrapper: true,
-    dependency_mode: 'STRICT',  // ignore all but exported via _globalExportEntry, below
-    entry_point: '_globalExportEntry',
-    compilation_level: compile ? 'SIMPLE_OPTIMIZATIONS' : 'WHITESPACE_ONLY',
-    warning_level: 'VERBOSE',
-    language_in: 'ECMASCRIPT_NEXT',
-    language_out: 'ECMASCRIPT_2019',
-    process_closure_primitives: true,
-    jscomp_off: CLOSURE_DISABLE_WARNINGS,
-    output_wrapper: outputWrapper,
-    rewrite_polyfills: false,
-    inject_libraries: true,  // injects $jscomp when using the Closure Library, harmless otherwise
-    use_types_for_optimization: true,
-  };
+  let sourceMapTemp = null;
 
   try {
+    const compilerSrc = globAll(...rawSrc).map((filePath) => {
+      if (filePath.endsWith('.ts')) {
+        const code = fsSync.readFileSync(filePath, 'utf8');
+        const transformed = babel.transformSync(code, {
+          filename: filePath,
+          presets: [require.resolve('@babel/preset-typescript')],
+        });
+        const tempFile = tmp.fileSync({ postfix: '.js' });
+        fsSync.writeFileSync(tempFile.name, transformed.code, 'utf8');
+        tempFiles.push(tempFile);
+        return tempFile.name;
+      }
+      return filePath;
+    });
+
+    // This function works by compiling scenes with Closure and then re-exporting them as ES modules.
+    // We expect `app.Game` to be provided (see build/transpile.export.js), and place it on the var
+    // `_globalExport` (see below).
+    // Additionally, import `_msg` and `_static` from our magic script. This lets scenes interact
+    // with their environment (although Rollup will complain if they're not used).
+    const outputWrapper =
+        'import {_msg, _static} from \'../../src/magic.js\';' +
+        'var _globalExport;(function(){%output%}).call(self);export default _globalExport;';
+
+    // Create a temporary place to store the source map. Closure can only write this to a real file.
+    sourceMapTemp = tmp.fileSync();
+
+    const compilerFlags = {
+      js: compilerSrc,
+      externs: EXTERNS,
+      create_source_map: sourceMapTemp.name,
+      assume_function_wrapper: true,
+      dependency_mode: 'STRICT',  // ignore all but exported via _globalExportEntry, below
+      entry_point: '_globalExportEntry',
+      compilation_level: compile ? 'SIMPLE_OPTIMIZATIONS' : 'WHITESPACE_ONLY',
+      warning_level: 'VERBOSE',
+      language_in: 'ECMASCRIPT_NEXT',
+      language_out: 'ECMASCRIPT_2019',
+      process_closure_primitives: true,
+      jscomp_off: CLOSURE_DISABLE_WARNINGS,
+      output_wrapper: outputWrapper,
+      rewrite_polyfills: false,
+      inject_libraries: true,  // injects $jscomp when using the Closure Library, harmless otherwise
+      use_types_for_optimization: true,
+    };
+
     const compiler = new closureCompiler.compiler(compilerFlags);
 
     // Use any native image available, as this can be up to 10x (!) speed improvement on Java.
@@ -194,9 +206,15 @@ module.exports = async function compile(sceneName, compile=true) {
     map.sources.push(`static/scenes/${sceneName}/js`, `static/scenes/_shared/js`);
     map.sourcesContent.push(null, null);
 
-    return {code, map};
+    const result = {code, map};
+    if (cache) {
+      sceneCache.set(cacheKey, result);
+    }
+    return result;
   } finally {
-    sourceMapTemp.removeCallback();
+    if (sourceMapTemp) {
+      sourceMapTemp.removeCallback();
+    }
     tempFiles.forEach((f) => f.removeCallback());
   }
 };

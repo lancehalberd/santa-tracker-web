@@ -26,6 +26,9 @@ goog.require('app.HouseEyesMediator');
  * Playground Scene class
  * Main class responsible for kicking off the scene plus its additional classes
  * and elements.
+ *
+ * @constructor
+ * @export
  */
 const PlaygroundScene: any = function(this: any, context: Element | JQuery) {
   this.$context_ = $(context);

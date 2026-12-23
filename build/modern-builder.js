@@ -68,7 +68,7 @@ module.exports = async (entrypoints, options) => {
         const transformed = babel.transformSync(content.code || content, {
           filename: id,
           presets: [require.resolve('@babel/preset-typescript')],
-          sourceMaps: 'inline',
+          sourceMaps: true,
         });
         return { code: transformed.code, map: transformed.map };
       }
