@@ -21,7 +21,11 @@ goog.require('app.shared.utils');
  * @fileoverview Provides event names for jQuery-style event handlers.
  */
 
-(function() {
+/**
+ * Input events name constants - depending on device support
+ * @const
+ */
+app.InputEvent = (function() {
   let eventStart = 'mousedown';
   let eventMove = 'mousemove';
   let eventCancel = 'mouseup mouseout';
@@ -42,11 +46,7 @@ goog.require('app.shared.utils');
     eventEnd += ' touchend';
   };
 
-  /**
-   * Input events name constants - depending on device support
-   * @const
-   */
-  app.InputEvent = {
+  return {
     CANCEL: eventCancel,
     START: eventStart,
     MOVE: eventMove,
